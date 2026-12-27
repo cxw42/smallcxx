@@ -13,6 +13,7 @@ The modules are:
 ### Always built
 
 - `logging`: multi-level logging library
+- `scope_guard`: run a cleanup action on scope exit (header only)
 - `string`: some string functions not in `string.h` and friends
 - `test`: basic testcase-management and test-assertion library
 
@@ -22,6 +23,28 @@ The modules are:
   - Depends on PCRE2
 
 ## Using
+
+### Scope guards
+
+```cpp
+#include <smallcxx/scope_guard.hpp>
+#include <cstdio>
+
+void writeMessage(const char *path)
+{
+    std::FILE *file = std::fopen(path, "w");
+    if(!file) {
+        return;
+    }
+    auto closeFile = smallcxx::makeScopeGuard([file]() { std::fclose(file); });
+    std::fputs("Hello!\n", file);
+}
+```
+
+Keep the guard in a local variable. Its action runs on scope exit, including
+early returns and exceptions. Call `dismiss()` to cancel it. Moving the guard
+transfers responsibility for cleanup. The action must be movable without
+throwing and must not throw when called.
 
 ### Compiling with gcc
 

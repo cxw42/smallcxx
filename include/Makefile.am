@@ -7,6 +7,7 @@ include $(top_srcdir)/rules.mk
 nobase_include_HEADERS = \
 	smallcxx/common.hpp \
 	smallcxx/logging.hpp \
+	smallcxx/scope_guard.hpp \
 	smallcxx/string.hpp \
 	smallcxx/test.hpp \
 	$(EOL)

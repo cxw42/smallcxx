@@ -35,6 +35,7 @@ testprograms = \
 	cover-no-tests-run-by-testcase-t \
 	cover-test-failures-t \
 	meta-t \
+	scope-guard-t \
 	string-t \
 	$(EOL)
 
