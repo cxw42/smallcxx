@@ -75,6 +75,35 @@ test_env_loglevel()
     cmp_ok(getLogLevel(), ==, LOG_INFO + 1);
 }
 
+void
+test_detail_loglevel()
+{
+    const char *name = "SMALLCXX_DETAIL_TEST";
+    cmp_ok(setenv("V", "1", true), ==, 0);
+    cmp_ok(unsetenv(name), ==, 0);
+    setVerbosityFromEnvironment(name);
+    cmp_ok(getLogLevel("ordinary"), ==, LOG_DEBUG);
+
+    // The detailed setting takes precedence over V.  The last pair has
+    // no trailing comma, and explicit domains do not inherit the wildcard.
+    cmp_ok(setenv(name, " * : 2 , +fruit : 5 , ordinary : 4 ", true), ==, 0);
+    setVerbosityFromEnvironment(name);
+    cmp_ok(getLogLevel("other"), ==, LOG_WARNING);
+    cmp_ok(getLogLevel("+other"), ==, LOG_SILENT);
+    cmp_ok(getLogLevel("+fruit"), ==, LOG_DEBUG);
+    cmp_ok(getLogLevel("ordinary"), ==, LOG_INFO);
+
+    // Reject a missing level with or without a colon, or a negative level.
+    for(const char *invalid : {"ordinary", "ordinary:", "ordinary:-1"}) {
+        cmp_ok(setenv(name, invalid, true), ==, 0);
+        setVerbosityFromEnvironment(name);
+        cmp_ok(getLogLevel("ordinary"), ==, LOG_INFO);
+        cmp_ok(getLogLevel("other"), ==, LOG_WARNING);
+    }
+    cmp_ok(unsetenv(name), ==, 0);
+    cmp_ok(unsetenv("V"), ==, 0);
+}
+
 /// Log an error and a warning, which will be in color if output is going
 /// to the tty.  This is for coverage of `bodycolor` in vlogMessage().
 void
@@ -94,5 +123,6 @@ main()
 
     TEST_CASE(emit_possibly_colorful_messages);
 
+    TEST_CASE(test_detail_loglevel);
     TEST_RETURN;
 }
