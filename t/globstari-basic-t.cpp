@@ -5,6 +5,7 @@
 /// SPDX-License-Identifier: BSD-3-Clause
 
 #include <set>
+#include <stdexcept>
 
 #include "smallcxx/globstari.hpp"
 #include "smallcxx/test.hpp"
@@ -74,6 +75,71 @@ test_sanity()
         globstari(fileTree, processEntry, "/", {}),
         "needle.empty"
     );
+}
+
+/// An in-memory tree with an inherited ignore and a directory-local one.
+class VirtualFileTree: public IFileTree
+{
+public:
+    std::vector< std::shared_ptr<Entry> >
+    readDir(const Path& dirPath) override
+    {
+        if(dirPath == "/") {
+            return {
+                make_shared<Entry>(EntryType::File, "/.eignore"),
+                make_shared<Entry>(EntryType::File, "/root.txt"),
+                make_shared<Entry>(EntryType::Dir, "/a"),
+                make_shared<Entry>(EntryType::Dir, "/b"),
+            };
+        }
+
+        if(dirPath != "/a" && dirPath != "/b") {
+            throw std::logic_error("Unexpected directory: " + dirPath);
+        }
+        return {
+            make_shared<Entry>(EntryType::File, dirPath + "/.eignore"),
+            make_shared<Entry>(EntryType::File, dirPath + "/draft.txt"),
+            make_shared<Entry>(EntryType::File, dirPath + "/notes.txt"),
+        };
+    }
+
+    Bytes
+    readFile(const Path& path) override
+    {
+        if(path == "/.eignore") {
+            return "draft.txt\n";
+        } else if(path == "/a/.eignore") {
+            return "notes.txt\n";
+        }
+        return "";
+    }
+
+    Path
+    canonicalize(const Path& path) const override
+    {
+        return path;
+    }
+}; // class VirtualFileTree
+
+static void
+test_virtual_tree()
+{
+    VirtualFileTree fileTree;
+    SaveEntries all;
+    globstari(fileTree, all, "/", {"*.txt"});
+
+    // The root ignore applies in both directories, but /a's stays local.
+    const set<Path> found = {"/root.txt", "/b/notes.txt"};
+    const set<Path> ignored = {"/a/draft.txt", "/a/notes.txt", "/b/draft.txt"};
+    ok(all.found == found);
+    ok(all.ignoredPaths == ignored);
+    cmp_ok(all.foundEntries.at("/root.txt")->depth, ==, 1);
+    cmp_ok(all.foundEntries.at("/b/notes.txt")->depth, ==, 2);
+
+    SaveEntries shallow;
+    globstari(fileTree, shallow, "/", {"*.txt"}, 1);
+    ok(shallow.found == set<Path>{"/root.txt"});
+    ok(shallow.ignoredPaths.empty());
 }
 
 /// @name Tests of disk globbing
@@ -222,6 +288,7 @@ TEST_MAIN {
     LOG_F(INFO, "SRCDIR [%s], MY_PATH [%s], argv[0] [%s]",
           SRCDIR, MY_PATH.c_str(), argv[0]);
     TEST_CASE(test_sanity);
+    TEST_CASE(test_virtual_tree);
     TEST_CASE(test_disk);
     TEST_CASE(test_disk_ignores);
 }
